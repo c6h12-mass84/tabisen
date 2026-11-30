@@ -2,6 +2,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#18342f;font:16px Inter,"Noto Sans JP",sans-serif}header{height:72px;background:white;border-bottom:1px solid #d5ded9;display:flex;align-items:center;justify-content:space-between;padding:0 max(5vw,20px)}.brand{display:flex;align-items:center;gap:10px;font-size:23px}.mark{background:#185745;color:white;border-radius:8px;padding:3px 10px}.sub,small{color:#526960;font-size:14px}main{max-width:980px;margin:34px auto;padding:0 20px}.ticket{background:#174d40;color:white;padding:32px 38px;border-radius:16px;position:relative;overflow:hidden}.ticket:after{content:"";position:absolute;width:270px;height:120px;border:12px double #84c6a76b;border-radius:70px;transform:rotate(-34deg);right:-70px;top:14px;pointer-events:none}.ticket>*{position:relative;z-index:1}.eyebrow{font-weight:700;font-size:13px;letter-spacing:.17em;color:#b5dec8}h1{font-size:clamp(28px,5vw,44px);margin:10px 0;overflow-wrap:anywhere}.ticket button{background:transparent;color:white;border-color:#8bb0a3}.meta{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.bar, .cardhead,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.bar{margin:32px 0 14px}h2{font-size:22px;margin:0}button,select,input{font:inherit}button{background:white;border:1px solid #c5d4cd;color:#224c3f;border-radius:8px;padding:8px 13px;cursor:pointer;font-weight:600;font-size:14px}button:hover{filter:brightness(.93)}button.primary{background:#185745;color:white;border-color:#185745}.card{background:white;border:1px solid #d4dfd9;border-radius:13px;padding:18px 24px;margin-bottom:12px;break-inside:avoid}.cardhead{border-bottom:1px solid #e3eae6;padding-bottom:10px;margin-bottom:12px}.type{background:#e2efe6;color:#21533b;border-radius:5px;padding:3px 8px;margin-right:10px;font-size:14px}.stop{display:grid;grid-template-columns:60px 20px 1fr;align-items:center;gap:8px;min-height:32px}.dot{width:11px;height:11px;border:2px solid #2d7255;border-radius:50%;position:relative}.stop:first-of-type .dot:after,.first .dot:after{position:absolute;content:"";width:2px;height:22px;top:8px;left:2.5px;background:#2d7255}.notes{margin:8px 0 0 96px;color:#50655b;white-space:pre-wrap}.card b,.notes{overflow-wrap:anywhere}.add{width:100%;padding:14px;border-style:dashed;background:transparent}footer{padding:20px 0}dialog{border:1px solid #cbd7cf;border-radius:16px;padding:26px;width:min(450px,94vw);color:inherit}dialog::backdrop{background:#102c2390}form{display:grid;gap:12px}label{font-size:14px;display:grid;gap:4px}input,select{min-width:0;border:1px solid #afc3b8;border-radius:6px;background:white;padding:8px;width:100%}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;justify-content:flex-end;gap:8px}.tools{display:flex;gap:4px}.tools button{padding:4px 8px}@media(max-width:560px){.ticket,.card{padding:18px}.cardhead{align-items:flex-start;flex-wrap:wrap}.sub{display:none}main{padding:0 12px}.tools{margin-left:auto}}@page{size:A4;margin:14mm}@media print{body{background:white;color:black;font-size:11pt}header,button,footer,.tools,dialog{display:none!important}main{padding:0;margin:0}.ticket{background:white;color:black;padding:0 0 10px;border-bottom:2px solid}.ticket:after{display:none}.eyebrow{color:#444}.card{padding:10px 16px}.bar{margin:16px 0 8px}.type{border:1px solid #aaa}}
+.route{background:#141c20;color:#f8fafb;border-radius:14px;padding:22px 26px;margin-bottom:12px}
+.station,.ride{display:grid;grid-template-columns:78px 20px minmax(0,1fr);column-gap:14px;align-items:center}
+.station{min-height:44px}.station time{white-space:pre-line;text-align:right;line-height:1.35;font-variant-numeric:tabular-nums;color:#c3cdd3}.station b{font-size:21px;overflow-wrap:anywhere}
+.track{position:relative;align-self:stretch;display:grid;place-items:center}.track:before,.track:after{content:"";position:absolute;height:50%;left:8px;border-left:4px solid var(--before,transparent);top:0}.track:after{top:50%;border-color:var(--after,transparent)}.track i{position:relative;z-index:1;width:16px;height:16px;background:white;border:2px solid #53646d;border-radius:50%}
+.ride{min-height:55px}.ride .rail{grid-column:2;align-self:stretch;border-left:4px solid var(--line);margin-left:8px}.ridebody{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;color:#c3cdd3;flex-wrap:wrap}.ridebody span{overflow-wrap:anywhere;min-width:0}.ridebody small{display:block;color:inherit;white-space:pre-wrap}.ride .tools button{background:transparent;color:#dae4e7;border-color:#546168}.leg{break-inside:avoid}
+@media(max-width:560px){.route{padding:18px 12px}.station,.ride{grid-template-columns:65px 20px minmax(0,1fr);column-gap:8px}.ride .tools{margin:0}}
+@media print{.route{background:white;color:black;padding:0}.station time,.ridebody{color:#333}.track,.rail{print-color-adjust:exact}.ride{min-height:32px}}
 </style>
 <header><b class="brand"><span class="mark">〽</span>旅線 <small>TABISEN</small></b><span class="sub" id="status">このブラウザに自動保存</span></header><main><section class="ticket"><div class="eyebrow">TRAVEL ITINERARY</div><h1 id="heading"></h1><div class="meta"><span id="dateText"></span><button id="details">旅程名・日付を編集</button></div></section><div class="bar"><h2>乗車経路 <small id="count"></small></h2><button class="primary" id="print">印刷・PDF 保存</button></div><div id="list"></div><button class="add" id="add">＋ 区間を追加</button><footer><small id="hint"></small><button id="fresh">新しい旅程</button></footer></main>
 <dialog id="modal"><form id="form"><h2 id="caption"></h2><div id="fields" style="display:grid;gap:12px"></div><div class="actions"><button type="button" id="cancel">キャンセル</button><button class="primary">保存</button></div></form></dialog>
@@ -15,7 +22,26 @@ try{let data=JSON.parse(localStorage.getItem('tabisen.v1'));if(data&&Array.isArr
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){
 el('heading').textContent=trip.title;el('dateText').textContent=trip.date?.replaceAll('-',' / ')||'日付未設定';el('count').textContent=trip.legs.length+' 区間';el('hint').textContent=trip.sample?'記入例です。時刻はサンプルです。':'';
-el('list').innerHTML=trip.legs.map((r,i)=>`<article class="card"><div class="cardhead"><div><span class="type">${esc(r.type)}</span><b>${esc(r.line)}</b></div><div class="tools">${i?'<button data-act="up" aria-label="区間を上へ">↑</button>':''}<button data-act="edit">編集</button><button data-act="delete">削除</button></div></div><div class="stop first"><strong>${esc(r.dep)||'—'}</strong><i class="dot"></i><b>${esc(r.from)}</b></div><div class="stop"><strong>${esc(r.arr)||'—'}</strong><i class="dot"></i><b>${esc(r.to)}</b></div>${r.note?'<p class="notes">'+esc(r.note)+'</p>':''}</article>`).join('')}
+const colors=['#56ace7','#efa937','#57bb9b','#b691dd'];
+const lines=new Map();
+function color(r){const key=r.type+'|'+r.line.trim();if(!lines.has(key))lines.set(key,colors[lines.size%colors.length]);return lines.get(key)}
+function station(name,times,before,after){return `<div class="station"><time>${times.join('\n')}</time><div class="track" style="--before:${before};--after:${after}"><i></i></div><b>${esc(name)}</b></div>`}
+let html='';
+trip.legs.forEach((r,i)=>{
+ const prev=trip.legs[i-1],next=trip.legs[i+1];
+ const joined=prev&&prev.to.trim()===r.from.trim();
+ const last=!next||r.to.trim()!==next.from.trim();
+ if(!joined)html+='<section class="route">';
+ const times=joined?[(esc(prev.arr)||'—')+' 着']:[];
+ times.push((esc(r.dep)||'—')+' 発');
+ html+='<div class="leg">'+station(r.from,times,joined?color(prev):'transparent',color(r));
+ html+=`<div class="ride" style="--line:${color(r)}"><i class="rail"></i><div class="ridebody"><span>${esc(r.line)||esc(r.type)}${r.note?'<small>'+esc(r.note)+'</small>':''}</span><div class="tools" data-index="${i}">${i?'<button data-act="up" aria-label="区間を上へ">↑</button>':''}<button data-act="edit">編集</button><button data-act="delete">削除</button></div></div></div>`;
+ if(last)html+=station(r.to,[(esc(r.arr)||'—')+' 着'],color(r),'transparent');
+ html+='</div>';
+ if(last)html+='</section>';
+});
+el('list').innerHTML=html;
+}
 function save(){try{localStorage.setItem('tabisen.v1',JSON.stringify(trip))}catch{el('status').textContent='自動保存できません'}render()}
 let editing;
 function input(key,label,value,type='text',required=false){return `<label>${label}<input name="${key}" type="${type}" value="${esc(value)}" ${required?'required':''}></label>`}
@@ -23,7 +49,8 @@ function openEditor(i){editing=i;let r=trip.legs[i]||{};el('caption').textConten
 el('form').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));if(editing==='trip')Object.assign(trip,v);else if(editing<0)trip.legs.push(v);else trip.legs[editing]=v;save();el('modal').close()};
 el('fresh').onclick=()=>{if(confirm('現在の旅程を空の旅程に置き換えますか？')){trip={title:'新しい旅程',date:'',sample:false,legs:[]};save();openEditor('trip')}};
 el('cancel').onclick=()=>el('modal').close();el('details').onclick=()=>openEditor('trip');el('add').onclick=()=>openEditor(-1);el('print').onclick=()=>window.print();
-el('list').onclick=e=>{let act=e.target.dataset.act;if(!act)return;let i=[...el('list').children].indexOf(e.target.closest('article'));if(act==='edit')openEditor(i);if(act==='delete'&&confirm('この区間を削除しますか？')){trip.legs.splice(i,1);save()}if(act==='up'){[trip.legs[i-1],trip.legs[i]]=[trip.legs[i],trip.legs[i-1]];save()}};
+el('list').onclick=e=>{let act=e.target.dataset.act;if(!act)return;let i=Number(e.target.closest('[data-index]').dataset.index);if(act==='edit')openEditor(i);if(act==='delete'&&confirm('この区間を削除しますか？')){trip.legs.splice(i,1);save()}if(act==='up'){[trip.legs[i-1],trip.legs[i]]=[trip.legs[i],trip.legs[i-1]];save()}};
 render();
 </script></html>
+
 
