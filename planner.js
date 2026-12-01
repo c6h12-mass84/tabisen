@@ -115,9 +115,9 @@
  const tileCache=new Map();
  function trackMarkup(paths){
    return Object.entries(paths).map(([i,path])=>{
-    const [name,operator]=data.lines[i],company=data.jr[operator],color=data.colors[operator+'|'+name]||company||'#9ca5a9';
-    const dash=company?`<use href="#track-${i}" class="jrDash" data-route="${i}" pointer-events="none"/>`:'';
-    return `<g><defs><path id="track-${i}" vector-effect="non-scaling-stroke" d="${path}"/></defs><use href="#track-${i}" fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${i}" stroke-width="${company?3.4:1.25}"/>${dash}</g>`
+    const [name,operator]=data.rawLines[i],company=data.jr[operator],color=data.colors[operator+'|'+name]||company||'#9ca5a9';
+    const dash=company?`<use href="#track-${i}" class="jrDash" data-route="${data.canonical[i]}" pointer-events="none"/>`:'';
+    return `<g><defs><path id="track-${i}" vector-effect="non-scaling-stroke" d="${path}"/></defs><use href="#track-${i}" fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${data.canonical[i]}" stroke-width="${company?3.4:1.25}"/>${dash}</g>`
    }).join('');
  }
  function refreshDetail(unit,rect){
@@ -160,7 +160,15 @@
   if(!canSwitch())return;
   const b=el('mapStart');b.disabled=true;b.textContent='地図を読み込み中…';
   try{
-   if(!data)data=await fetchMap('./regions/index.json');
+   if(!data){
+    const index=await fetchMap('./regions/index.json');
+    index.rawLines=index.lines;
+    index.lines=index.rawLines.map(([n,o])=>[passengerName(n,o),o]);
+    const keys=new Map();
+    index.canonical=index.lines.map(([n,o],i)=>{const key=o+'|'+n;if(!keys.has(key))keys.set(key,i);return keys.get(key)});
+    for(const s of index.stations)s[3]=[...new Set(s[3].map(i=>index.canonical[i]))];
+    data=index;
+   }
    if(!regionData&&!await switchRegion(Number(el('region').value)))return;
    modal.showModal();toggleSide(true);if(!view)resetView();update()
   }catch{alert('地図データを読み込めませんでした。通信状態を確認してもう一度お試しください。')}
@@ -168,6 +176,7 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
 
