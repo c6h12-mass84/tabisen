@@ -20,8 +20,8 @@
 }
 @media print{#editor{display:none!important}.workspace,.preview{display:block;overflow:visible;height:auto}}
 .track i{border-color:var(--ring)}.leg{padding-block:0}.leg.selected{position:relative}@media print{.rail,.track i{print-color-adjust:exact}}
-</style>
-<header><b class="brand"><span class="mark">〽</span>旅線 <small>TABISEN</small></b><span class="sub" id="status">このブラウザに自動保存</span></header><main class="workspace"><section class="preview" aria-label="旅程プレビュー"><section class="ticket"><div class="eyebrow">TRAVEL ITINERARY</div><h1 id="heading"></h1><div class="meta"><span id="dateText"></span><button id="details">旅程名・日付を編集</button></div></section><div class="bar"><h2>乗車経路 <small id="count"></small></h2><button class="primary" id="print">印刷・PDF 保存</button></div><div id="list"></div><button class="primary" id="mapStart" style="margin:10px 0">地図で経路を作成</button><button class="add" id="add">＋ 区間を追加</button><footer><small id="hint"></small><button id="fresh">新しい旅程</button></footer></section>
+</style><link rel="stylesheet" href="itinerary.css?v=1">
+<header><b class="brand"><span class="mark">〽</span>旅線 <small>TABISEN</small></b><span class="sub" id="status">このブラウザに自動保存</span></header><main class="workspace"><section class="preview" aria-label="旅程プレビュー"><section class="ticket"><h1 id="heading"></h1><div class="meta"><span id="dateText"></span></div><div id="tripSummary"></div><div class="meta"><button id="details">旅程名・日付を編集</button></div></section><div class="bar"><h2>乗車経路 <small id="count"></small></h2><button class="primary" id="print">印刷・PDF 保存</button></div><div id="list"></div><button class="primary" id="mapStart" style="margin:10px 0">地図で経路を作成</button><button class="add" id="add">＋ 区間を追加</button><footer><small id="hint"></small><button id="fresh">新しい旅程</button></footer></section>
 <aside id="editor" aria-label="入力画面"><form id="form"><h2 id="caption"></h2><div id="fields" style="display:grid;gap:12px"></div><div class="actions"><button type="button" id="cancel">入力を戻す</button><button class="primary">保存</button></div></form></aside></main>
 <script src="preview-colors.js?v=1"></script><script src="passenger.js?v=1"></script><script>
 const el=id=>document.getElementById(id);
@@ -44,8 +44,29 @@ function previewColor(leg){
 }
 function render(){
 el('heading').textContent=trip.title;el('dateText').textContent=trip.date?.replaceAll('-',' / ')||'日付未設定';el('count').textContent=trip.legs.length+' 区間';el('hint').textContent=trip.sample?'記入例です。時刻はサンプルです。':'';
+const legs=trip.legs, first=legs[0],end=legs.at(-1);
+const metrics=[];
+if(first?.dep&&end?.arr){
+ const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+ let minutes=mins(end.arr)-mins(first.dep);if(minutes<0)minutes+=1440;
+ metrics.push((minutes>=60?Math.floor(minutes/60)+'時間':'')+minutes%60+'分');
+}
+if(legs.length){
+ let boarded=false,transfers=0;
+ for(const leg of legs){if(leg.type==='徒歩')continue;if(boarded&&!leg.through)transfers++;boarded=true}
+ metrics.push('乗換 '+transfers+'回');
+}
+const has=v=>v!==undefined&&v!==null&&v!=='';
+const paid=legs.filter(r=>r.type!=='徒歩');
+if(paid.some(r=>has(r.fare)||has(r.seatFare))){
+ const total=paid.reduce((n,r)=>n+Number(r.fare||0)+Number(r.seatFare||0),0);
+ metrics.push((paid.every(r=>has(r.fare))?'':'入力済み ')+total.toLocaleString('ja-JP')+'円');
+}
+if(legs.length&&legs.every(r=>has(r.distance)))metrics.push('移動距離 '+Number(legs.reduce((n,r)=>n+Number(r.distance),0).toFixed(2))+' km');
+if(trip.date)el('dateText').textContent=new Intl.DateTimeFormat('ja-JP',{month:'long',day:'numeric',weekday:'short'}).format(new Date(trip.date+'T12:00:00'));
+el('tripSummary').innerHTML=first?'<div class="summaryTime">'+esc(first.dep||'—')+' <span>→</span> '+esc(end.arr||'—')+'</div><div class="summaryMetrics">'+metrics.map(m=>'<b>'+esc(m)+'</b>').join('')+'</div>':'';
 const colors=trip.legs.map(previewColor);
-function station(name,before,after){return `<div class="station"><span></span><div class="track" style="--before:${before};--after:${after};--ring:${after==='transparent'?before:after}"><i></i></div><b>${esc(name)}</b></div>`}
+function station(name,before,after,departure){return `<div class="station"><span></span><div class="track" style="--before:${before};--after:${after};--ring:${after==='transparent'?before:after}"><i></i></div><div class="stationTitle"><b>${esc(name)}</b>${Number.isInteger(departure)?`<button data-departure="${departure}">出発時刻を変更</button>`:''}</div></div>`}
 function platform(value){return value?`<small>${esc(value)} 番線</small>`:''}
 function money(value){return value==null||value===''?'—':Number(value).toLocaleString('ja-JP')+' 円'}
 let html='';
@@ -55,14 +76,15 @@ trip.legs.forEach((r,i)=>{
  const last=!next||r.to.trim()!==next.from.trim();
  if(!joined)html+='<section class="route">';
  html+=`<div class="leg${editing===i?' selected':''}" data-leg="${i}">`;
- if(!joined||editing!==i-1)html+=station(r.from,joined?colors[i-1]:'transparent',colors[i]);
+ if(!joined||editing!==i-1)html+=station(r.from,joined?colors[i-1]:'transparent',colors[i],i);
  html+=`<div class="ride detail" style="--line:${colors[i]}">
  <div class="clockcol"><div><strong>${esc(r.dep)||'—'} 発</strong>${platform(r.depPlatform)}</div><div>${platform(r.arrPlatform)}<strong>${esc(r.arr)||'—'} 着</strong></div></div>
- <i class="rail"></i><div class="rideinfo"><div class="service"><span class="type">${esc(r.service||r.type)}</span><small>${r.stops?esc(r.stops)+' 駅':''}</small></div>
- <div class="description"><b>${esc(r.line)||esc(r.type)}</b><div>${esc(r.train||'')}</div><div>${r.destination?esc(r.destination)+' 行':''}</div><small>${esc(r.operator||'')}</small>${r.note?'<small>'+esc(r.note)+'</small>':''}</div>
- <div class="prices"><div><small>運賃</small>${money(r.fare)}</div><div><small>席種別料金</small>${money(r.seatFare)}</div></div>
- <div class="tools" data-index="${i}">${i?'<button data-act="up" aria-label="区間を上へ">↑</button>':''}<button data-act="edit" aria-pressed="${editing===i}">編集</button><button data-act="delete">削除</button></div></div></div>`;
- if(last||editing===i)html+=station(r.to,colors[i],last?'transparent':colors[i+1]);
+ <i class="rail"><span class="lineBadge">${esc(r.symbol||({'鉄道':'鉄','バス':'バ','徒歩':'歩','船':'船','飛行機':'空'}[r.type]||'乗'))}</span></i>
+ <div class="rideinfo"><div class="description"><b>${esc(r.line||r.type)}</b><div>${[r.service,r.train,r.destination?r.destination+'行':''].filter(Boolean).map(esc).join(' · ')}</div>
+ ${r.cars?'<div>'+esc(r.cars)+'両</div>':''}${r.operator?'<small>'+esc(r.operator)+'</small>':''}${r.note?'<small>'+esc(r.note)+'</small>':''}</div>
+ <div class="rideFacts">${r.through?'直通運転　':''}${r.stops?'<b>'+esc(r.stops)+'駅目</b>で降りる':''}
+ ${has(r.fare)?'<small>運賃 '+money(r.fare)+'</small>':''}${has(r.seatFare)?'<small>席種別料金 '+money(r.seatFare)+'</small>':''}</div> <div class="tools" data-index="${i}">${i?'<button data-act="up" aria-label="区間を上へ">↑</button>':''}<button data-act="edit" aria-pressed="${editing===i}">編集</button><button data-act="delete">削除</button></div></div></div>`;
+ if(last||editing===i)html+=station(r.to,colors[i],last?'transparent':colors[i+1],last?null:i+1);
  html+='</div>';
  if(last)html+='</section>';
 });
@@ -76,9 +98,10 @@ function detailFields(r){
  [['depPlatform','出発番線'],['arrPlatform','到着番線']],
  [['service','列車種別'],['stops','駅数','number']],
  [['train','列車名・便の詳細'],['destination','行先']],
+ [['symbol','路線記号'],['cars','両数','number']],
  [['fare','運賃（円）','number'],['seatFare','席種別料金（円）','number']]
  ];
- return pairs.map(pair=>'<div class="pair">'+pair.map(([key,label,type])=>input(key,label,r[key],type)).join('')+'</div>').join('')+input('operator','運行会社',r.operator);
+ return pairs.map(pair=>'<div class="pair">'+pair.map(([key,label,type])=>input(key,label,r[key],type)).join('')+'</div>').join('')+input('operator','運行会社',r.operator)+input('distance','区間距離（km）',r.distance,'number').replace('step="1"','step="any"')+'<label class="throughCheck"><input type="checkbox" name="through" '+(r.through?'checked':'')+'> 前の区間から直通（乗換なし）</label>';
 }
 function openEditor(i){editing=i;let r=trip.legs[i]||{};el('caption').textContent=i==='trip'?'旅程の編集':i<0?'区間を追加':'区間を編集';el('fields').innerHTML=i==='trip'?input('title','旅程名',trip.title,'text',true)+input('date','旅行日',trip.date,'date'):`<label>交通手段<select name="type">${['鉄道','バス','船','飛行機','徒歩','その他'].map(t=>'<option '+(r.type===t?'selected':'')+'>'+t+'</option>').join('')}</select></label>`+input('line','路線・便名',r.line)+ '<div class="pair">'+input('from','出発地',r.from,'text',true)+input('dep','出発時刻',r.dep,'time')+'</div><div class="pair">'+input('to','到着地',r.to,'text',true)+input('arr','到着時刻',r.arr,'time')+'</div>'+detailFields(r)+input('note','メモ',r.note);dirty=false;render();
 el('caption').textContent=typeof i==='number'&&i>=0?'区間 '+(i+1)+' の編集　'+r.from+' → '+r.to:el('caption').textContent;
@@ -105,6 +128,7 @@ el('details').onclick=()=>selectEditor('trip');
 el('add').onclick=()=>selectEditor(-1);
 el('print').onclick=()=>window.print();
 el('list').onclick=e=>{
+ const departure=e.target.closest('[data-departure]');if(departure){const i=Number(departure.dataset.departure);selectEditor(i);if(editing===i)el('form').elements.dep.focus();return}
  const leg=e.target.closest('[data-leg]');if(!leg)return;
  const i=Number(leg.dataset.leg),act=e.target.closest('button')?.dataset.act;
  if(act==='delete'){
@@ -121,6 +145,8 @@ el('list').onclick=e=>{
 };
 openEditor(trip.legs.length?0:-1);
 </script><link rel="stylesheet" href="planner.css?v=white-map-1"><dialog id="planner"><div class="plannerHead"><h2>地図で経路を作成</h2><div class="plannerButtons"><button id="toggleSide" aria-controls="mapSide" aria-expanded="true">入力欄を隠す</button><button id="closeMap">閉じる</button></div></div><div class="plannerBody"><div class="mapArea"><svg id="railmap" aria-label="全国鉄道路線図"><g id="geography"></g><g id="dots"></g></svg><div class="mapKey"><i class="jr"></i>JR <i></i>その他 <i class="border"></i>県境</div><div class="mapTools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="homeMap">全域</button><select id="region" aria-label="表示エリア"><option value="0">JR北海道</option><option value="1" selected>JR東日本</option><option value="2">JR東海</option><option value="3">JR西日本</option><option value="4">JR四国</option><option value="5">JR九州</option><option value="6">沖縄</option></select></div></div><section class="mapSide" id="mapSide"><h2 id="step"></h2><div id="chosen"></div><div id="stationSearch"><label>駅名を検索<input id="lookup" autocomplete="off"></label><div id="matches"></div></div><div id="choices"></div><ol id="journey"></ol><div class="actions"><button id="undo">一つ戻る</button><button class="primary" id="finish">完了・詳細入力へ</button></div></section></div><small>鉄道は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html">国土交通省「国土数値情報（鉄道）2025年」</a>を加工（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。海岸線・県境は Natural Earth。路線色は<a href="https://github.com/nagix/mini-tokyo-3d/blob/master/data/railways.json">Mini Tokyo 3D</a>・<a href="https://ja.wikipedia.org/wiki/日本の鉄道ラインカラー一覧">日本の鉄道ラインカラー一覧</a>を参照。</small></dialog><script src="planner.js?v=white-map-1"></script></html>
+
+
 
 
 
