@@ -4,8 +4,22 @@
  const home={x:0,y:0,w:2000,h:2300};
  const majors=new Set('札幌 函館 青森 仙台 新潟 東京 長野 名古屋 大阪 京都 広島 松山 博多 鹿児島中央 那覇空港'.split(' '));
  const station=id=>data.stations[id];
+ const area=svg.parentElement,tip=document.createElement('div');
+ tip.className='stationTip';tip.hidden=true;area.append(tip);
+ function showTip(e){
+  const hit=e.target.closest('[data-station]');
+  if(!hit||drag||e.pointerType==='touch'){tip.hidden=true;return}
+  const [name,,,lines]=station(Number(hit.dataset.station));
+  tip.innerHTML='<b>'+esc(name)+'</b><small>'+lines.map(k=>esc(data.lines[k][0])).join('・')+'</small>';
+  tip.hidden=false;const box=area.getBoundingClientRect();
+  tip.style.left=Math.max(6,Math.min(e.clientX-box.left+16,box.width-tip.offsetWidth-6))+'px';
+  tip.style.top=Math.max(6,Math.min(e.clientY-box.top+12,box.height-tip.offsetHeight-6))+'px'
+ }
+ svg.addEventListener('pointermove',showTip);svg.addEventListener('pointerleave',()=>tip.hidden=true);
+ svg.addEventListener('pointerdown',()=>tip.hidden=true);
  function resetView(){view={...home};paint()}
  function paint(){
+  tip.hidden=true;
   svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '));
   cancelAnimationFrame(frame);frame=requestAnimationFrame(markers);
  }
@@ -13,16 +27,23 @@
   const rect=svg.getBoundingClientRect(),unit=1/Math.min(rect.width/view.w,rect.height/view.h);
   if(!Number.isFinite(unit))return;
   const selected=new Set(legs.flatMap(l=>[l.a,l.b]).concat([origin,target]));
-  const labels=new Set();let html='';
+  const boxes=[];let html='';
   // Respect the letterboxed portion of the SVG as well as the requested viewBox.
   const cx=view.x+view.w/2,cy=view.y+view.h/2;
-  data.stations.forEach(([name,x,y],id)=>{
+  const visible=data.stations.map(([name,x,y],id)=>({name,x,y,id})).filter(p=>Math.abs(p.x-cx)<=rect.width*unit/2+10*unit&&Math.abs(p.y-cy)<=rect.height*unit/2+10*unit&&(selected.has(p.id)||majors.has(p.name)||unit<=1.3));visible.sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(majors.has(b.name))-Number(majors.has(a.name)));visible.forEach(({name,x,y,id})=>{
    if(Math.abs(x-cx)>rect.width*unit/2+10*unit||Math.abs(y-cy)>rect.height*unit/2+10*unit)return;
    const active=selected.has(id),major=majors.has(name);
    if(!active&&!major&&unit>1.3)return;
-   const cell=Math.floor(x/(75*unit))+','+Math.floor(y/(19*unit));
-   const label=active||((major||unit<.28)&&!labels.has(cell));if(label)labels.add(cell);
-   html+=`<g data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${x+5*unit}" y="${y-4*unit}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
+   let label=false,tx=x+6*unit,ty=y-4*unit;
+   if(active||major||unit<.28){
+    const width=(Array.from(name).length*13+6)*unit;
+    for(const [dx,dy] of [[6,-4],[6,16],[-width/unit-6,-4],[-width/unit-6,16]]){
+     const left=x+dx*unit,base=y+dy*unit,right=left+width,top=base-14*unit,bottom=base+3*unit;
+     if(boxes.some(b=>left<b.right&&right>b.left&&top<b.bottom&&bottom>b.top))continue;
+     boxes.push({left,right,top,bottom});tx=left;ty=base;label=true;break
+    }
+   }
+   html+=`<g data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${tx}" y="${ty}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
   });el('dots').innerHTML=html;
  }
  function zoom(f,x=view.x+view.w/2,y=view.y+view.h/2){
@@ -53,6 +74,11 @@
   el('chosen').textContent=origin===null?'地図を拡大するか、駅名で検索してください。':station(origin)[0]+(target===null?' 発':' → '+station(target)[0]);
   el('stationSearch').hidden=target!==null;search();
   const common=target===null?[]:station(origin)[3].filter(k=>station(target)[3].includes(k));
+  const focus=new Set(target!==null?common:origin!==null?station(origin)[3]:[]);
+  for(const path of el('geography').querySelectorAll('[data-route]')){
+   const on=focus.has(Number(path.dataset.route));
+   path.classList.toggle('inFocus',on);path.classList.toggle('subdued',focus.size>0&&!on)
+  }
   el('choices').innerHTML=target===null?'':common.map(k=>`<button data-line="${k}">${esc(data.lines[k][0])}<small>${esc(data.lines[k][1])}</small></button>`).join('')+`<details ${common.length?'':'open'}><summary>その他（手入力）</summary><label>路線名<input id="customLine"></label><button id="useCustom">この路線で追加</button></details>`;
   el('journey').innerHTML=legs.map(l=>`<li>${esc(station(l.a)[0])} → ${esc(station(l.b)[0])}<small>${esc(l.line)}</small></li>`).join('');
   el('finish').disabled=!legs.length||target!==null;el('undo').disabled=origin===null;paint();
@@ -73,7 +99,7 @@
   const b=el('mapStart');b.disabled=true;b.textContent='地図を読み込み中…';
   try{
    if(!data){const res=await fetch('./rail.json');if(!res.ok)throw Error();data=await res.json();
-    el('geography').innerHTML=`<path fill="#233035" stroke="#68787f" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/>`+data.routes.map((path,i)=>`<path fill="none" stroke="${palette[i%palette.length]}" stroke-width="1.15" vector-effect="non-scaling-stroke" d="${path}"/>`).join('');
+    el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/>`+data.routes.map((path,i)=>`<path fill="none" stroke="${palette[i%palette.length]}" class="networkLine" data-route="${i}" stroke-width="1.15" vector-effect="non-scaling-stroke" d="${path}"/>`).join('');
    }
    modal.showModal();if(!view)resetView();update()
   }catch{alert('地図データを読み込めませんでした。通信状態を確認してもう一度お試しください。')}
@@ -81,3 +107,5 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
+
