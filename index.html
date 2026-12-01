@@ -20,7 +20,7 @@
 }
 @media print{#editor{display:none!important}.workspace,.preview{display:block;overflow:visible;height:auto}}
 </style>
-<header><b class="brand"><span class="mark">〽</span>旅線 <small>TABISEN</small></b><span class="sub" id="status">このブラウザに自動保存</span></header><main class="workspace"><section class="preview" aria-label="旅程プレビュー"><section class="ticket"><div class="eyebrow">TRAVEL ITINERARY</div><h1 id="heading"></h1><div class="meta"><span id="dateText"></span><button id="details">旅程名・日付を編集</button></div></section><div class="bar"><h2>乗車経路 <small id="count"></small></h2><button class="primary" id="print">印刷・PDF 保存</button></div><div id="list"></div><button class="add" id="add">＋ 区間を追加</button><footer><small id="hint"></small><button id="fresh">新しい旅程</button></footer></section>
+<header><b class="brand"><span class="mark">〽</span>旅線 <small>TABISEN</small></b><span class="sub" id="status">このブラウザに自動保存</span></header><main class="workspace"><section class="preview" aria-label="旅程プレビュー"><section class="ticket"><div class="eyebrow">TRAVEL ITINERARY</div><h1 id="heading"></h1><div class="meta"><span id="dateText"></span><button id="details">旅程名・日付を編集</button></div></section><div class="bar"><h2>乗車経路 <small id="count"></small></h2><button class="primary" id="print">印刷・PDF 保存</button></div><div id="list"></div><button class="primary" id="mapStart" style="margin:10px 0">地図で経路を作成</button><button class="add" id="add">＋ 区間を追加</button><footer><small id="hint"></small><button id="fresh">新しい旅程</button></footer></section>
 <aside id="editor" aria-label="入力画面"><form id="form"><h2 id="caption"></h2><div id="fields" style="display:grid;gap:12px"></div><div class="actions"><button type="button" id="cancel">入力を戻す</button><button class="primary">保存</button></div></form></aside></main>
 <script>
 const el=id=>document.getElementById(id);
@@ -107,7 +107,8 @@ el('list').onclick=e=>{
  }else selectEditor(i);
 };
 openEditor(trip.legs.length?0:-1);
-</script></html>
+</script><link rel="stylesheet" href="planner.css"><dialog id="planner"><div class="plannerHead"><h2>地図で経路を作成</h2><button id="closeMap">閉じる</button></div><div class="plannerBody"><div class="mapArea"><svg id="railmap" aria-label="全国鉄道路線図"><g id="geography"></g><g id="dots"></g></svg><div class="mapTools"><button id="zoomIn">＋</button><button id="zoomOut">−</button><button id="homeMap">全国</button></div></div><section class="mapSide"><h2 id="step"></h2><div id="chosen"></div><div id="stationSearch"><label>駅名を検索<input id="lookup" autocomplete="off"></label><div id="matches"></div></div><div id="choices"></div><ol id="journey"></ol><div class="actions"><button id="undo">一つ戻る</button><button class="primary" id="finish">完了・詳細入力へ</button></div></section></div><small>鉄道は<a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2025.html">国土交通省「国土数値情報（鉄道）2025年」</a>を加工（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）。海岸線は Natural Earth。</small></dialog><script src="planner.js"></script></html>
+
 
 
 
