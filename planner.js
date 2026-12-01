@@ -1,5 +1,5 @@
 (() => {
- const modal=el('planner'),svg=el('railmap'),palette=['#82afc8','#91c796','#e1ae67','#b199cf','#cc9290'];
+ const modal=el('planner'),svg=el('railmap');
  let data,origin=null,target=null,legs=[],view,drag,frame;
  const home={x:0,y:0,w:2000,h:2300};
  const majors=new Set('札幌 函館 青森 仙台 新潟 東京 長野 名古屋 大阪 京都 広島 松山 博多 鹿児島中央 那覇空港'.split(' '));
@@ -104,8 +104,17 @@
   if(!canSwitch())return;
   const b=el('mapStart');b.disabled=true;b.textContent='地図を読み込み中…';
   try{
-   if(!data){const res=await fetch('./rail.json?v=9ca8071');if(!res.ok)throw Error();data=await res.json();
-    el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/>`+data.routes.map((path,i)=>`<path fill="none" stroke="${palette[i%palette.length]}" class="networkLine" data-route="${i}" stroke-width="1.15" vector-effect="non-scaling-stroke" d="${path}"/>`).join('');
+   if(!data){
+    const [rail,style]=await Promise.all(['./rail.json?v=9ca8071','./map-style.json?v=1'].map(async url=>{
+     const response=await fetch(url);if(!response.ok)throw Error();return response.json()
+    }));
+    const tracks=rail.routes.map((path,i)=>{
+     const [name,operator]=rail.lines[i],company=style.jr[operator];
+     const color=style.colors[operator+'|'+name]||company||'#9ca5a9';
+     return `<path fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${i}" stroke-width="${company?2.5:1.25}" vector-effect="non-scaling-stroke" d="${path}"/>`
+    });
+    el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${rail.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${style.borders}"/>`+tracks.join('');
+    data=rail;
    }
    modal.showModal();toggleSide(true);if(!view)resetView();update()
   }catch{alert('地図データを読み込めませんでした。通信状態を確認してもう一度お試しください。')}
@@ -113,6 +122,7 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
 
