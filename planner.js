@@ -104,7 +104,7 @@
   if(!canSwitch())return;
   const b=el('mapStart');b.disabled=true;b.textContent='地図を読み込み中…';
   try{
-   if(!data){const res=await fetch('./rail.json');if(!res.ok)throw Error();data=await res.json();
+   if(!data){const res=await fetch('./rail.json?v=9ca8071');if(!res.ok)throw Error();data=await res.json();
     el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/>`+data.routes.map((path,i)=>`<path fill="none" stroke="${palette[i%palette.length]}" class="networkLine" data-route="${i}" stroke-width="1.15" vector-effect="non-scaling-stroke" d="${path}"/>`).join('');
    }
    modal.showModal();toggleSide(true);if(!view)resetView();update()
@@ -113,6 +113,7 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
 
