@@ -37,12 +37,12 @@
  }
  function markers(){
   const rect=svg.getBoundingClientRect(),unit=1/Math.min(rect.width/view.w,rect.height/view.h);
-  if(!Number.isFinite(unit))return;
+  if(!Number.isFinite(unit)||!regionData)return;refreshDetail(unit,rect);
   const selected=new Set(legs.flatMap(l=>[l.a,l.b]).concat([origin,target]));
-  const boxes=[];let html='';
+  const boxes=[];let html='',topMarker='';
   // Respect the letterboxed portion of the SVG as well as the requested viewBox.
   const cx=view.x+view.w/2,cy=view.y+view.h/2;
-  const visible=regionData.ids.map(id=>{const [name,x,y]=station(id);return {name,x,y,id}}).filter(p=>Math.abs(p.x-cx)<=rect.width*unit/2+10*unit&&Math.abs(p.y-cy)<=rect.height*unit/2+10*unit&&(selected.has(p.id)||majors.has(p.name)||unit<=1.3));visible.sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(majors.has(b.name))-Number(majors.has(a.name)));visible.forEach(({name,x,y,id})=>{
+  const visible=regionData.ids.map(id=>{const [name,x,y]=station(id);return {name,x,y,id}}).filter(p=>Math.abs(p.x-cx)<=rect.width*unit/2+10*unit&&Math.abs(p.y-cy)<=rect.height*unit/2+10*unit&&(selected.has(p.id)||majors.has(p.name)||unit<=1.3));visible.sort((a,b)=>Number(b.id===(target??origin))-Number(a.id===(target??origin))||Number(selected.has(b.id))-Number(selected.has(a.id))||Number(majors.has(b.name))-Number(majors.has(a.name)));visible.forEach(({name,x,y,id})=>{
    if(Math.abs(x-cx)>rect.width*unit/2+10*unit||Math.abs(y-cy)>rect.height*unit/2+10*unit)return;
    const active=selected.has(id),major=majors.has(name);
    if(!active&&!major&&unit>1.3)return;
@@ -55,8 +55,9 @@
      boxes.push({left,right,top,bottom});tx=left;ty=base;label=true;break
     }
    }
-   html+=`<g class="${id===(target??origin)?'pinnedStation':''}" data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${tx}" y="${ty}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
-  });el('dots').innerHTML=html;positionCard();
+   const marker=`<g class="${id===(target??origin)?'pinnedStation':''}" data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${tx}" y="${ty}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
+   if(id===(target??origin))topMarker=marker;else html+=marker;
+  });el('dots').innerHTML=html+topMarker;positionCard();
  }
  function zoom(f,x=view.x+view.w/2,y=view.y+view.h/2){
   const w=Math.max(2,Math.min(home.w,view.w*f)),ratio=w/view.w;
@@ -82,16 +83,19 @@
   if(focus){const [,x,y]=station(id);view={x:x-10,y:y-11.5,w:20,h:23};paint()}
   el('lookup').value='';update();
  }
- function update(){
-  el('step').textContent=origin===null?'出発駅を選択':target===null?'次の到着駅を選択':'利用する路線を選択';
-  el('chosen').textContent=origin===null?'地図を拡大するか、駅名で検索してください。':station(origin)[0]+(target===null?' 発':' → '+station(target)[0]);
-  el('stationSearch').hidden=target!==null;search();
-  const common=target===null?[]:station(origin)[3].filter(k=>station(target)[3].includes(k));
+ function applyFocus(){const common=target===null?[]:station(origin)[3].filter(k=>station(target)[3].includes(k));
   const focus=new Set(target!==null?common:origin!==null?station(origin)[3]:[]);
   for(const path of el('geography').querySelectorAll('[data-route]')){
    const on=focus.has(Number(path.dataset.route));
    path.classList.toggle('inFocus',on);path.classList.toggle('subdued',focus.size>0&&!on)
   }
+ }
+ function update(){
+  el('step').textContent=origin===null?'出発駅を選択':target===null?'次の到着駅を選択':'利用する路線を選択';
+  el('chosen').textContent=origin===null?'地図を拡大するか、駅名で検索してください。':station(origin)[0]+(target===null?' 発':' → '+station(target)[0]);
+  el('stationSearch').hidden=target!==null;search();
+  const common=target===null?[]:station(origin)[3].filter(k=>station(target)[3].includes(k));
+  applyFocus();
   el('choices').innerHTML=target===null?'':common.map(k=>`<button data-line="${k}">${esc(data.lines[k][0])}<small>${esc(data.lines[k][1])}</small></button>`).join('')+`<details ${common.length?'':'open'}><summary>その他（手入力）</summary><label>路線名<input id="customLine"></label><button id="useCustom">この路線で追加</button></details>`;
   el('journey').innerHTML=legs.map(l=>`<li>${esc(station(l.a)[0])} → ${esc(station(l.b)[0])}<small>${esc(l.line)}</small></li>`).join('');
   el('finish').disabled=!legs.length||target!==null;el('undo').disabled=origin===null;paint();
@@ -107,17 +111,39 @@
   legs=[];origin=target=null;save();modal.close();openEditor(first);selectEditor(first);el('list').querySelector('.selected')?.scrollIntoView({block:'nearest'});
  };
  async function fetchMap(url){const response=await fetch(url);if(!response.ok)throw Error();return response.json()}
- let epoch=0;
- async function switchRegion(id){
-  const revision=++epoch,select=el('region');
-  try{
-   const region=await fetchMap('./regions/'+id+'.json');if(revision!==epoch)return false;
-   const tracks=Object.entries(region.paths).map(([i,path])=>{
+ let epoch=0,tileKey='',loadedKey='',detailTimer;
+ const tileCache=new Map();
+ function trackMarkup(paths){
+   return Object.entries(paths).map(([i,path])=>{
     const [name,operator]=data.lines[i],company=data.jr[operator],color=data.colors[operator+'|'+name]||company||'#9ca5a9';
     const dash=company?`<use href="#track-${i}" class="jrDash" data-route="${i}" pointer-events="none"/>`:'';
     return `<g><defs><path id="track-${i}" vector-effect="non-scaling-stroke" d="${path}"/></defs><use href="#track-${i}" fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${i}" stroke-width="${company?3.4:1.25}"/>${dash}</g>`
-   });
-   el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${data.borders}"/>`+tracks.join('');
+   }).join('');
+ }
+ function refreshDetail(unit,rect){
+  const id=currentRegion,cx=view.x+view.w/2,cy=view.y+view.h/2;
+  const dx=unit*rect.width*.55,dy=unit*rect.height*.55;
+  const keys=unit>.22?[]:regionData.tiles.filter(([,b])=>b[0]<=cx+dx&&b[2]>=cx-dx&&b[1]<=cy+dy&&b[3]>=cy-dy).map(t=>t[0]);
+  const key=id+':'+keys.join(';');if(key===tileKey)return;tileKey=key;clearTimeout(detailTimer);
+  if(!keys.length){if(loadedKey){el('mapTracks').innerHTML=trackMarkup(regionData.paths);applyFocus()}loadedKey='';return}
+  detailTimer=setTimeout(async()=>{
+   try{
+    const pieces=await Promise.all(keys.map(k=>{
+     const url='./regions/tiles/'+id+'/'+k+'.json';
+     if(!tileCache.has(url)){if(tileCache.size>=60)tileCache.delete(tileCache.keys().next().value);tileCache.set(url,fetchMap(url).catch(e=>{tileCache.delete(url);throw e}))}
+     return tileCache.get(url)
+    }));
+    if(tileKey!==key||currentRegion!==id)return;
+    const paths={};for(const piece of pieces)for(const [line,path] of Object.entries(piece))paths[line]=(paths[line]||'')+path;
+    el('mapTracks').innerHTML=trackMarkup(paths);loadedKey=key;applyFocus()
+   }catch{if(tileKey===key){tileKey='';el('mapTracks').innerHTML=trackMarkup(regionData.paths);loadedKey='';applyFocus()}}
+  },75)
+ }
+ async function switchRegion(id){
+  const revision=++epoch,select=el('region');
+  try{
+   const region=await fetchMap('./regions/tiles/'+id+'/overview.json');if(revision!==epoch)return false;
+   el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${data.borders}"/>`+'<g id="mapTracks">'+trackMarkup(region.paths)+'</g>';tileKey='';loadedKey='';
    currentRegion=id;regionData=region;select.value=String(id);
    const [x,y,right,bottom]=region.bounds;home={x:x-6,y:y-6,w:right-x+12,h:bottom-y+12};resetView();update();return true
   }catch{if(revision===epoch){select.value=String(currentRegion??1);alert('エリアを読み込めませんでした。もう一度お試しください。')}return false}
@@ -142,6 +168,7 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
 
