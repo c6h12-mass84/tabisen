@@ -65,7 +65,7 @@
  el('lookup').oninput=search;el('matches').onclick=e=>{const b=e.target.closest('[data-id]');if(b)pick(Number(b.dataset.id),true)};
  function pick(id,focus){
   if(!data||target!==null||id===origin)return;
-  if(origin===null)origin=id;else target=id;
+  if(origin===null)origin=id;else target=id;if(target!==null)toggleSide(true);
   if(focus){const [,x,y]=station(id);view={x:x-10,y:y-11.5,w:20,h:23};paint()}
   el('lookup').value='';update();
  }
@@ -93,6 +93,12 @@
   trip.legs.push(...legs.map(l=>({type:'鉄道',from:station(l.a)[0],to:station(l.b)[0],line:l.line,operator:l.operator,dep:'',arr:'',note:''})));
   legs=[];origin=target=null;save();modal.close();openEditor(first);selectEditor(first);el('list').querySelector('.selected')?.scrollIntoView({block:'nearest'});
  };
+ function toggleSide(show){
+  el('mapSide').hidden=!show;
+  el('toggleSide').textContent=show?'入力欄を隠す':'入力欄を表示';
+  el('toggleSide').setAttribute('aria-expanded',String(show))
+ }
+ el('toggleSide').onclick=()=>toggleSide(el('mapSide').hidden);
  el('closeMap').onclick=()=>modal.close();
  el('mapStart').onclick=async()=>{
   if(!canSwitch())return;
@@ -101,11 +107,12 @@
    if(!data){const res=await fetch('./rail.json');if(!res.ok)throw Error();data=await res.json();
     el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/>`+data.routes.map((path,i)=>`<path fill="none" stroke="${palette[i%palette.length]}" class="networkLine" data-route="${i}" stroke-width="1.15" vector-effect="non-scaling-stroke" d="${path}"/>`).join('');
    }
-   modal.showModal();if(!view)resetView();update()
+   modal.showModal();toggleSide(true);if(!view)resetView();update()
   }catch{alert('地図データを読み込めませんでした。通信状態を確認してもう一度お試しください。')}
   finally{b.disabled=false;b.textContent='地図で経路を作成'}
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
