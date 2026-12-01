@@ -143,7 +143,7 @@
   const revision=++epoch,select=el('region');
   try{
    const region=await fetchMap('./regions/tiles/'+id+'/overview.json');if(revision!==epoch)return false;
-   el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${data.borders}"/>`+'<g id="mapTracks">'+trackMarkup(region.paths)+'</g>';tileKey='';loadedKey='';
+   el('geography').innerHTML=`<path fill="#fafbf8" stroke="#afbeb8" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${data.borders}"/>`+'<g id="mapTracks">'+trackMarkup(region.paths)+'</g>';tileKey='';loadedKey='';
    currentRegion=id;regionData=region;select.value=String(id);
    const [x,y,right,bottom]=region.bounds;home={x:x-6,y:y-6,w:right-x+12,h:bottom-y+12};resetView();update();return true
   }catch{if(revision===epoch){select.value=String(currentRegion??1);alert('エリアを読み込めませんでした。もう一度お試しください。')}return false}
@@ -176,6 +176,7 @@
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
 
 
 
