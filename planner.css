@@ -9,3 +9,4 @@
  @media(max-width:760px){.plannerHead{padding:8px}.plannerHead h2{font-size:14px;padding:8px}.plannerButtons button{padding:6px 8px}.mapSide:not([hidden]){top:auto;bottom:38px;right:8px;width:min(325px,calc(100% - 16px));max-height:34dvh;padding:12px}.mapTools{bottom:auto;top:58px;left:8px}}
 }
 
+.jrDash{fill:none;stroke:white;stroke-width:1.35;stroke-dasharray:4 5;stroke-linecap:butt}.jrDash.subdued{opacity:.32}.pinnedStation circle:first-child{fill:#fff1bf;filter:drop-shadow(0 0 4px #ffc450)}.pinnedStation text{font-weight:700}.selectedCard{border-color:#596068;max-width:205px}.selectedCard b{font-size:18px}.selectedCard small{max-height:4em;overflow:auto}.mapTools select{background:#182025;color:white;border:1px solid #59636a;width:auto;margin-left:4px;padding:5px}.mapKey .jr{border:0;height:4px;background:repeating-linear-gradient(90deg,#bbb 0 4px,white 4px 7px)}

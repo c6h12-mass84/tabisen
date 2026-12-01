@@ -1,7 +1,7 @@
 (() => {
  const modal=el('planner'),svg=el('railmap');
  let data,origin=null,target=null,legs=[],view,drag,frame;
- const home={x:0,y:0,w:2000,h:2300};
+ let currentRegion,regionData;let home={x:0,y:0,w:2000,h:2300};
  const majors=new Set('札幌 函館 青森 仙台 新潟 東京 長野 名古屋 大阪 京都 広島 松山 博多 鹿児島中央 那覇空港'.split(' '));
  const station=id=>data.stations[id];
  const area=svg.parentElement,tip=document.createElement('div');
@@ -17,6 +17,18 @@
  }
  svg.addEventListener('pointermove',showTip);svg.addEventListener('pointerleave',()=>tip.hidden=true);
  svg.addEventListener('pointerdown',()=>tip.hidden=true);
+ const card=document.createElement('div');card.className='stationTip selectedCard';card.hidden=true;area.append(card);
+ function positionCard(){
+  const id=target??origin;
+  if(id==null||!data.membership[id].includes(currentRegion)){card.hidden=true;return}
+  const [name,x,y,lines]=station(id),p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()),box=area.getBoundingClientRect();
+  if(p.x<box.left||p.x>box.right||p.y<box.top||p.y>box.bottom){card.hidden=true;return}
+  const last=legs.at(-1),route=target!==null?station(origin)[3].filter(l=>lines.includes(l)).map(l=>data.lines[l][0]).join('・'):last?.b===id?last.line:'';
+  card.innerHTML='<b>'+esc(name)+'</b><small>'+(target!==null||last?.b===id?'到着駅':'出発駅')+'　'+esc(route||lines.map(l=>data.lines[l][0]).join('・'))+'</small>';card.hidden=false;
+  const left=p.x-box.left,top=p.y-box.top;
+  card.style.left=Math.max(5,Math.min(box.width-card.offsetWidth-5,left+22+card.offsetWidth<box.width?left+22:left-card.offsetWidth-16))+'px';
+  card.style.top=Math.max(5,Math.min(box.height-card.offsetHeight-5,top-card.offsetHeight-12))+'px'
+ }
  function resetView(){view={...home};paint()}
  function paint(){
   tip.hidden=true;
@@ -30,7 +42,7 @@
   const boxes=[];let html='';
   // Respect the letterboxed portion of the SVG as well as the requested viewBox.
   const cx=view.x+view.w/2,cy=view.y+view.h/2;
-  const visible=data.stations.map(([name,x,y],id)=>({name,x,y,id})).filter(p=>Math.abs(p.x-cx)<=rect.width*unit/2+10*unit&&Math.abs(p.y-cy)<=rect.height*unit/2+10*unit&&(selected.has(p.id)||majors.has(p.name)||unit<=1.3));visible.sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(majors.has(b.name))-Number(majors.has(a.name)));visible.forEach(({name,x,y,id})=>{
+  const visible=regionData.ids.map(id=>{const [name,x,y]=station(id);return {name,x,y,id}}).filter(p=>Math.abs(p.x-cx)<=rect.width*unit/2+10*unit&&Math.abs(p.y-cy)<=rect.height*unit/2+10*unit&&(selected.has(p.id)||majors.has(p.name)||unit<=1.3));visible.sort((a,b)=>Number(selected.has(b.id))-Number(selected.has(a.id))||Number(majors.has(b.name))-Number(majors.has(a.name)));visible.forEach(({name,x,y,id})=>{
    if(Math.abs(x-cx)>rect.width*unit/2+10*unit||Math.abs(y-cy)>rect.height*unit/2+10*unit)return;
    const active=selected.has(id),major=majors.has(name);
    if(!active&&!major&&unit>1.3)return;
@@ -43,8 +55,8 @@
      boxes.push({left,right,top,bottom});tx=left;ty=base;label=true;break
     }
    }
-   html+=`<g data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${tx}" y="${ty}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
-  });el('dots').innerHTML=html;
+   html+=`<g class="${id===(target??origin)?'pinnedStation':''}" data-station="${id}" style="cursor:pointer"><circle cx="${x}" cy="${y}" r="${(active?5:2.8)*unit}" fill="${active?'#ffbf55':'white'}"/>${label?`<text x="${tx}" y="${ty}" fill="white" stroke="#11191e" stroke-width="${2.8*unit}" paint-order="stroke" font-size="${12*unit}">${esc(name)}</text>`:''}<circle cx="${x}" cy="${y}" r="${6*unit}" fill="transparent"/></g>`;
+  });el('dots').innerHTML=html;positionCard();
  }
  function zoom(f,x=view.x+view.w/2,y=view.y+view.h/2){
   const w=Math.max(2,Math.min(home.w,view.w*f)),ratio=w/view.w;
@@ -63,8 +75,9 @@
   el('matches').innerHTML=results.map(({s,i})=>`<button data-id="${i}">${esc(s[0])}<small>${s[3].map(k=>esc(data.lines[k].join(' · '))).join('／')}</small></button>`).join('')||(q?'該当する駅がありません':'');
  }
  el('lookup').oninput=search;el('matches').onclick=e=>{const b=e.target.closest('[data-id]');if(b)pick(Number(b.dataset.id),true)};
- function pick(id,focus){
+ async function pick(id,focus){
   if(!data||target!==null||id===origin)return;
+  if(!data.membership[id].includes(currentRegion)&&!await switchRegion(data.membership[id][0]))return;
   if(origin===null)origin=id;else target=id;if(target!==null)toggleSide(true);
   if(focus){const [,x,y]=station(id);view={x:x-10,y:y-11.5,w:20,h:23};paint()}
   el('lookup').value='';update();
@@ -93,6 +106,23 @@
   trip.legs.push(...legs.map(l=>({type:'鉄道',from:station(l.a)[0],to:station(l.b)[0],line:l.line,operator:l.operator,dep:'',arr:'',note:''})));
   legs=[];origin=target=null;save();modal.close();openEditor(first);selectEditor(first);el('list').querySelector('.selected')?.scrollIntoView({block:'nearest'});
  };
+ async function fetchMap(url){const response=await fetch(url);if(!response.ok)throw Error();return response.json()}
+ let epoch=0;
+ async function switchRegion(id){
+  const revision=++epoch,select=el('region');
+  try{
+   const region=await fetchMap('./regions/'+id+'.json');if(revision!==epoch)return false;
+   const tracks=Object.entries(region.paths).map(([i,path])=>{
+    const [name,operator]=data.lines[i],company=data.jr[operator],color=data.colors[operator+'|'+name]||company||'#9ca5a9';
+    const dash=company?`<use href="#track-${i}" class="jrDash" data-route="${i}" pointer-events="none"/>`:'';
+    return `<g><defs><path id="track-${i}" vector-effect="non-scaling-stroke" d="${path}"/></defs><use href="#track-${i}" fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${i}" stroke-width="${company?3.4:1.25}"/>${dash}</g>`
+   });
+   el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${data.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${data.borders}"/>`+tracks.join('');
+   currentRegion=id;regionData=region;select.value=String(id);
+   const [x,y,right,bottom]=region.bounds;home={x:x-6,y:y-6,w:right-x+12,h:bottom-y+12};resetView();update();return true
+  }catch{if(revision===epoch){select.value=String(currentRegion??1);alert('エリアを読み込めませんでした。もう一度お試しください。')}return false}
+ }
+ el('region').onchange=e=>switchRegion(Number(e.target.value));
  function toggleSide(show){
   el('mapSide').hidden=!show;
   el('toggleSide').textContent=show?'入力欄を隠す':'入力欄を表示';
@@ -104,24 +134,16 @@
   if(!canSwitch())return;
   const b=el('mapStart');b.disabled=true;b.textContent='地図を読み込み中…';
   try{
-   if(!data){
-    const [rail,style]=await Promise.all(['./rail.json?v=9ca8071','./map-style.json?v=1'].map(async url=>{
-     const response=await fetch(url);if(!response.ok)throw Error();return response.json()
-    }));
-    const tracks=rail.routes.map((path,i)=>{
-     const [name,operator]=rail.lines[i],company=style.jr[operator];
-     const color=style.colors[operator+'|'+name]||company||'#9ca5a9';
-     return `<path fill="none" stroke="${color}" class="networkLine${company?' jr':''}" data-route="${i}" stroke-width="${company?2.5:1.25}" vector-effect="non-scaling-stroke" d="${path}"/>`
-    });
-    el('geography').innerHTML=`<path fill="#172329" stroke="#445159" stroke-width=".65" vector-effect="non-scaling-stroke" d="${rail.land}"/><path class="prefBoundary" fill="none" stroke="#67777c" stroke-width=".8" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" d="${style.borders}"/>`+tracks.join('');
-    data=rail;
-   }
+   if(!data)data=await fetchMap('./regions/index.json');
+   if(!regionData&&!await switchRegion(Number(el('region').value)))return;
    modal.showModal();toggleSide(true);if(!view)resetView();update()
   }catch{alert('地図データを読み込めませんでした。通信状態を確認してもう一度お試しください。')}
   finally{b.disabled=false;b.textContent='地図で経路を作成'}
  };
  window.addEventListener('resize',()=>{if(modal.open)paint()});
 })();
+
+
 
 
 
